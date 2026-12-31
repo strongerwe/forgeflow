@@ -1,0 +1,88 @@
+name: forgeflow
+version: 1
+description: ForgeFlow 中文需求协作流程，需求联合确认后并行准备设计与用例，编码前核对双评审及任务
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: 业务目标、范围和影响
+    template: proposal.md
+    instruction: |
+      先检查主规格和在途变更。按业务能力组织本次范围，区分新增和修改，复用现有能力名。
+      新能力名使用小写短横线。给出来源、现状证据和验收边界，标出 **BREAKING** 与迁移影响。
+      仅引用已经分配的需求号和原始链接，没有正式编号时使用变更名。
+    requires: []
+
+  - id: specs
+    generates: specs/*/spec.md
+    description: 按能力描述增量需求和可验证的 AC
+    template: spec.md
+    instruction: |
+      一项能力一份 specs/<capability>/spec.md。新能力提供至少 50 个字符的 Purpose。
+      按变化使用 ADDED、MODIFIED、REMOVED 或 RENAMED Requirements。修改时从主规格复制完整 Requirement 和场景再修订。
+      删除说明 Reason、Migration，改名使用 FROM、TO。每项新增或修改的 Requirement 用 SHALL 或 MUST 表达可断言的行为。
+      每项至少一个四级 Scenario，以变更内唯一的 AC-001 等编号开头。给出前置条件、操作和可观察结果。
+      展示提案、全部规格、范围及未决问题，停在需求评审。不要预建确认记录、设计、用例或任务。
+    requires: [proposal]
+
+  - id: requirement-confirmation
+    generates: requirement-confirmation.md
+    description: 人工确认同一版需求和验收边界
+    template: requirement-confirmation.md
+    instruction: |
+      必须暂停，等待产品、研发、测试明确确认当前版本。缺少任一角色时只报告已有依据、待确认项和材料版本，不创建文件。
+      允许一人显式兼任，按角色分别记录。核对提案、全部规格及附件，按 docs/openspec.md 留存可还原基线。
+      完整确认后才可准备研发设计和测试用例。不得把提交需求、要求评审、CLI 状态或示例当作确认。
+    requires: [proposal, specs]
+
+  - id: design
+    generates: design.md
+    description: 技术取舍、契约、风险与验证
+    template: design.md
+    instruction: |
+      复核需求基线后，按 AC 说明业务流程、边界、契约、失败与恢复。涉及表结构、索引或迁移时附 database-design.md，
+      涉及 MCP、HTTP 或外部事件时附 api-design.md。记录外部材料版本与待决项。展示本版设计和适用附件，等待研发确认。
+    requires: [requirement-confirmation]
+
+  - id: test-cases
+    generates: test-cases.md
+    description: 从已确认需求独立推导测试用例
+    template: test-cases.md
+    instruction: |
+      从同一需求版本和 AC 生成测试用例，独立于技术设计进度。列出测试数据、预期、副作用、清理、权限和证据。
+      明确未覆盖范围，不预填执行结果。展示用例及 AC 对照，等待本轮人工评审。
+    requires: [requirement-confirmation]
+
+  - id: design-confirmation
+    generates: design-confirmation.md
+    description: 人工确认技术设计与附件
+    template: design-confirmation.md
+    instruction: |
+      必须暂停，等待研发明确确认当前设计及附件。未确认或需求基线变化时不得创建文件或任务。
+      确认后记录依据、范围、需求版本和可恢复的设计快照。重新确认时保留旧版并列出差异与受影响 AC。
+    requires: [design]
+
+  - id: test-confirmation
+    generates: test-confirmation.md
+    description: 人工确认用例版本与覆盖范围
+    template: test-confirmation.md
+    instruction: |
+      必须暂停，等待本轮约定的负责人明确确认用例。核对需求基线、用例、覆盖空缺和复核意见。角色未齐时不得创建文件。
+      确认后记录逐角色依据、版本与快照。此记录不代表测试已执行或验收通过，不授予交互权限。
+    requires: [test-cases]
+
+  - id: tasks
+    generates: tasks.md
+    description: 研发确认设计后拆分可验收任务
+    template: tasks.md
+    instruction: |
+      复核设计确认和需求基线，按可观察业务结果分组。每行以 "- [ ] X.Y " 开头，关联 AC、依赖、验证操作和预期结果。
+      用例已确认时关联用例编号，否则标出待核对项，齐备后再核对并复核任务版本。保留仍有效的已完成项。
+      提交任务清单复核后停止。仅生成任务不授权编码。
+    requires: [design-confirmation]
+
+apply:
+  requires: [proposal, specs, requirement-confirmation, design, test-cases, design-confirmation, test-confirmation, tasks]
+  tracks: tasks.md
+  instruction: |
+    开始和恢复时核对三份确认记录、同版需求、当前设计与用例、附件、任务复核和实施授权。缺失或失效时列出差异并停止。
+    按 AC 验证后再勾选。自测、代码审查、测试验收及交付按 docs/openspec.md 逐步复核，记录未验证项及整改依据。

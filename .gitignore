@@ -1,0 +1,14 @@
+# 开发机本地状态
+.DS_Store
+.idea/
+*.iml
+*.log
+.env
+.env.*
+!.env.example
+
+# 生成目录
+node_modules/
+target/
+dist/
+coverage/

@@ -90,7 +90,7 @@ flowchart LR
 
 ## 4. OpenSpec 如何接入
 
-参考 [stronger-java Schema](https://github.com/strongerwe/stronger-microservices-cloud/blob/d8bff2825287172075caab278318c19ad2a30515/openspec/schemas/stronger-java/schema.yaml) 中的 AC 编号、人工确认基线、任务与历史快照。建议新增独立 `forgeflow` Schema，中文内容保留 OpenSpec 的 `Requirement`、`Scenario`、`SHALL` 等关键字。下表是依赖草案，未在目标项目安装。
+参考 Stronger 本地 `stronger-java` Schema 中的 AC 编号、人工确认基线、任务与历史快照。ForgeFlow 本仓库已配置独立的 [forgeflow Schema](../../../../openspec/schemas/forgeflow/schema.yaml)，中文内容保留 OpenSpec 的 `Requirement`、`Scenario`、`SHALL` 等关键字。下表是本仓库的产物依赖，操作见 [OpenSpec 协作指南](../../../openspec.md)。目标业务项目的自动安装仍待插件实现。
 
 | 产物 ID | 本地相对变更目录 | 直接依赖 |
 | --- | --- | --- |
