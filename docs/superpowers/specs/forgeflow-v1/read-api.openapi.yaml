@@ -1,0 +1,248 @@
+openapi: 3.0.3
+info:
+  title: ForgeFlow 只读项目视图
+  version: 0.1.0
+  description: 技术设计草案。仅返回当前用户可见的元数据和最近一次核验结果。
+security:
+  - webSession: []
+paths:
+  /api/v1/projects:
+    get:
+      operationId: listProjects
+      summary: 汇总有权查看的项目及各自当前迭代
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 已按有效授权过滤
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/requirements:
+    get:
+      operationId: listRequirements
+      summary: 按迭代筛选并去重显示需求
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: iteration
+          in: query
+          description: 迭代业务号。省略时取当前迭代，ALL 表示全部
+          schema: { type: string }
+        - name: phase
+          in: query
+          schema: { $ref: '#/components/schemas/Phase' }
+        - name: risk
+          in: query
+          description: 多个值按并集处理
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/Risk' }
+      responses:
+        '200':
+          description: 当前页的需求
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RequirementResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/requirements/{businessNo}:
+    get:
+      operationId: getRequirement
+      summary: 展示当前环节和各版本的交付证据
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - name: businessNo
+          in: path
+          required: true
+          schema: { type: string, example: OMS-REQ-0001 }
+      responses:
+        '200':
+          description: 当前需求详情与可见的追溯信息
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailResponse' }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    webSession: { type: apiKey, in: cookie, name: FF_SESSION }
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: string, example: '101' }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+  responses:
+    Error:
+      description: 400 参数错误，401 未登录，403 权限不足，404 资源不可见或不存在，503 服务不可用
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message, data]
+            properties:
+              code: { type: string, example: RESOURCE_NOT_FOUND }
+              message: { type: string }
+              data: { type: object, nullable: true }
+  schemas:
+    Success:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: string, enum: ['0'] }
+        message: { type: string, enum: [SUCCESS] }
+    ProjectResponse:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, nextCursor]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/Project' } }
+                nextCursor: { type: string, nullable: true }
+    RequirementResponse:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, nextCursor, sync]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/Requirement' } }
+                nextCursor: { type: string, nullable: true }
+                sync: { $ref: '#/components/schemas/Sync' }
+    DetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [requirement, lanes, resources, deliveries, sync]
+              properties:
+                requirement: { $ref: '#/components/schemas/Requirement' }
+                lanes: { type: array, items: { $ref: '#/components/schemas/Lane' } }
+                resources: { type: array, items: { $ref: '#/components/schemas/Resource' } }
+                deliveries: { type: array, items: { $ref: '#/components/schemas/Delivery' } }
+                sync: { $ref: '#/components/schemas/Sync' }
+    Sync:
+      type: object
+      required: [status, checkedAt]
+      properties:
+        status: { type: string, enum: [CURRENT, PENDING, STALE, UNAVAILABLE] }
+        checkedAt: { type: string, format: date-time, nullable: true }
+    Phase:
+      type: string
+      enum: [REQUIREMENT, DESIGN, CODING, VERIFICATION, ACCEPTED]
+      description: 按需求去重的列表分组。交付状态另列
+    Risk:
+      type: string
+      enum: [BLOCKED, OVERDUE, PENDING_REVIEW]
+    Role:
+      type: string
+      enum: [PRODUCT, DEV, QA]
+    Count:
+      type: integer
+      minimum: 0
+    Project:
+      type: object
+      required: [projectId, code, name, iteration, total, accepted, acceptanceRate, phases, risks, sync]
+      properties:
+        projectId: { type: string }
+        code: { type: string }
+        name: { type: string }
+        iteration: { type: string, nullable: true }
+        total: { $ref: '#/components/schemas/Count' }
+        accepted: { $ref: '#/components/schemas/Count' }
+        acceptanceRate: { type: number, minimum: 0, maximum: 1, nullable: true, description: 总数为零时返回 null }
+        phases:
+          type: object
+          required: [REQUIREMENT, DESIGN, CODING, VERIFICATION, ACCEPTED]
+          properties:
+            REQUIREMENT: { $ref: '#/components/schemas/Count' }
+            DESIGN: { $ref: '#/components/schemas/Count' }
+            CODING: { $ref: '#/components/schemas/Count' }
+            VERIFICATION: { $ref: '#/components/schemas/Count' }
+            ACCEPTED: { $ref: '#/components/schemas/Count' }
+        risks:
+          type: object
+          required: [BLOCKED, OVERDUE, PENDING_REVIEW]
+          properties:
+            BLOCKED: { $ref: '#/components/schemas/Count' }
+            OVERDUE: { $ref: '#/components/schemas/Count' }
+            PENDING_REVIEW: { $ref: '#/components/schemas/Count' }
+        sync: { $ref: '#/components/schemas/Sync' }
+    Requirement:
+      type: object
+      required: [businessNo, title, version, revision, phase, approvedDesigns, risks, nextAction]
+      properties:
+        businessNo: { type: string }
+        title: { type: string }
+        version: { type: string }
+        revision: { type: string }
+        phase: { $ref: '#/components/schemas/Phase' }
+        approvedDesigns: { type: integer, minimum: 0, maximum: 2 }
+        risks: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/Risk' } }
+        nextAction: { type: string }
+        dueAt: { type: string, format: date-time, nullable: true }
+    Lane:
+      type: object
+      required: [stage, status, owners, baselineId, roundId, missingRoles, decisions]
+      properties:
+        stage: { type: string, enum: [REQ, DESIGN, CASES, TASKS, BUILD, REVIEW, ACCEPT, DELIVERY] }
+        status: { type: string, enum: [NOT_STARTED, IN_PROGRESS, IN_REVIEW, HOLD, REJECTED, APPROVED, INVALIDATED, PENDING_VERIFICATION] }
+        owners: { type: array, items: { type: string } }
+        baselineId: { type: string, nullable: true }
+        roundId: { type: string, nullable: true }
+        missingRoles: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/Role' } }
+        decisions:
+          type: array
+          items:
+            type: object
+            required: [role, result, verifiedAt]
+            properties:
+              role: { $ref: '#/components/schemas/Role' }
+              result: { type: string, enum: [APPROVE, HOLD, REJECT, RETURN, INVALIDATED] }
+              verifiedAt: { type: string, format: date-time }
+              author: { type: string }
+              source: { type: string, format: uri }
+    Resource:
+      type: object
+      description: 只有可见资源提供标题、原件地址、业务状态与版本。代码提交版本为完整 SHA
+      required: [kind, access]
+      properties:
+        kind: { type: string, enum: [ISSUE, TASK, DOC, DESIGN, REPO, COMMIT, PR, REVIEW, TEST, BUG, REPORT, PACKAGE, ARCHIVE] }
+        access: { type: string, enum: [VISIBLE, RESTRICTED, UNAVAILABLE] }
+        businessNo: { type: string }
+        title: { type: string }
+        repository: { type: string }
+        revisionKey: { type: string }
+        baselineId: { type: string }
+        status: { type: string }
+        url: { type: string, format: uri }
+    Delivery:
+      type: object
+      required: [releaseNo, baselineId, version, status, unverified, missingRiskRoles]
+      properties:
+        releaseNo: { type: string }
+        baselineId: { type: string }
+        version: { type: string }
+        status: { type: string, enum: [DRAFT, VERIFYING, FAILED, IN_REVIEW, ARCHIVING, ARCHIVE_FAILED, DELIVERED] }
+        unverified: { type: array, items: { type: string } }
+        missingRiskRoles: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/Role' } }
+        packageChecksum: { type: string }
