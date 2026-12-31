@@ -15,5 +15,6 @@ ForgeFlow 是以 Codex 和 OpenSpec 为基础的团队研发工作流。按完�
 | [项目协作约定](AGENTS.md) | Codex 执行边界和人工复核要求 |
 | [整体规划与架构设计 V1.0](docs/ForgeFlow%20整体规划与架构设计%20V1.0.md) | 已确认的范围、设计建议和未决事项 |
 | [技术架构与详细设计 V0.1](docs/superpowers/specs/2026-12-31-forgeflow-design.md) | Stronger 基础框架、数据模型、接口与试点设计 |
+| [研发迭代路线图 V0.1](docs/ForgeFlow%20研发迭代路线图%20V0.1.md) | M0 至 M5 的迭代顺序、依赖、演示目标与首轮验收建议 |
 
 仓库内已配置项目协作流程。规划中的公司插件、ForgeFlow Server 和只读平台仍待建设。
