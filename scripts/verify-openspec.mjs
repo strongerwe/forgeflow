@@ -1,7 +1,7 @@
 // Run against a disposable root. Never copy project changes, credentials or review records.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,6 +97,8 @@ function checkFlow(designFirst) {
 
   const apply = instructions('apply');
   assert.equal(apply.state, 'ready');
+  assert.deepEqual(apply.trackingFiles?.map(file => realpathSync(file)), [realpathSync(join(target, 'tasks.md'))],
+    '请核对 OpenSpec CLI 版本和任务文件路径，2.5.0 应通过 trackingFiles 指向本变更的 tasks.md');
   assert.equal(apply.progress.remaining, 1);
   assert.ok(apply.operationGuidance?.length);
   assert.match(apply.context, /人工确认/);
@@ -117,12 +119,23 @@ function checkFlow(designFirst) {
   console.log('通过 · ' + name + ' · 缺项阻塞、任务进度、严格校验及主规格同步');
 }
 
-try {
-  for (const suffix of ['explore', 'propose', 'update-change', 'apply-change', 'sync-specs', 'archive-change']) {
-    const name = 'openspec-' + suffix;
-    const skill = readFileSync(join(root, '.codex', 'skills', name, 'SKILL.md'), 'utf8');
+function checkProjectSkills() {
+  const config = readFileSync(join(root, 'openspec', 'config.yaml'), 'utf8');
+  assert.match(config, /^skillsScope:[ \t]+project[ \t]*\r?$/m, '应使用项目级 Skills');
+  const dir = join(root, '.agents', 'skills');
+  const targets = readFileSync(join(dir, '.openspec-target'), 'utf8').split(/\r?\n/);
+  assert.ok(targets.includes('codex'), '项目 Skills 未启用 Codex');
+  const workflows = ['explore', 'propose', 'update-change', 'apply-change', 'sync-specs', 'archive-change'];
+  for (const name of ['openspec', ...workflows.map(suffix => 'openspec-' + suffix)]) {
+    const skill = readFileSync(join(dir, name, 'SKILL.md'), 'utf8');
     assert.ok(skill.split(/\r?\n/).includes('name: ' + name), name + ' 未正确配置');
+    assert.ok(!existsSync(join(root, '.codex', 'skills', name, 'SKILL.md')), name + ' 仍有旧版副本');
   }
+  console.log('通过 · Codex 项目级 Skills 总入口和六个工作流');
+}
+
+try {
+  checkProjectSkills();
   const home = join(folder, 'openspec');
   for (const part of ['specs', 'changes/archive']) mkdirSync(join(home, part), { recursive: true });
   for (const part of ['config.yaml', 'schemas/forgeflow']) {
@@ -133,8 +146,9 @@ try {
   checkFlow(true);
   checkFlow(false);
   assert.equal(cli('validate', '--all', '--strict').summary.totals.passed, 2);
+  assert.equal(cli('validate', '--archived', '--strict').summary.totals.passed, 2);
   assert.deepEqual(cli('list').changes, []);
-  console.log('通过 · 两份临时主规格严格校验。CLI 仅检查材料与格式，不核验真实身份或审批。');
+  console.log('通过 · 两份临时主规格严格校验和两项归档任务检查。CLI 仅检查材料与格式，不核验真实身份或审批。');
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }

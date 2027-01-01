@@ -6,7 +6,7 @@
 
 ## 本地自检
 
-在仓库根目录使用终端。初始化验证环境为 Node.js 24 和 OpenSpec CLI 1.7.0。已有配置时无需再次执行初始化命令。
+在仓库根目录执行以下检查。项目已在 Node.js 24 和 OpenSpec CLI 2.5.0 下验证。npm 版 2.5.0 要求 Node.js ≥ 22.20.0。使用 nvm 时，切换 Node.js 后请重查 CLI 版本。新机器可运行 `npm install -g @fission-ai/openspec@2.5.0`，已有项目配置时无需重新初始化。
 
 ```sh
 node --version
@@ -14,6 +14,7 @@ openspec --version
 openspec schema which forgeflow
 openspec schema validate forgeflow
 openspec doctor
+openspec update --dry-run
 openspec list --specs
 openspec list
 node scripts/verify-openspec.mjs
@@ -21,7 +22,14 @@ node scripts/verify-openspec.mjs
 
 `schema which` 应指向本项目的 `openspec/schemas/forgeflow`。初始的规格与变更列表都可以为空。[复测脚本](../scripts/verify-openspec.mjs) 只复制配置与 Schema 到独立临时目录，演练两个确认顺序、缺件阻塞、任务勾选、严格校验和归档，再清理临时目录。演练只检查 CLI 的文件依赖，不能证明任何人批准过变更。
 
-本仓库保留 OpenSpec 生成的 [Codex Skills](../.codex/skills/)。在项目会话中可用 `$openspec-explore` 调研、`$openspec-propose` 发起、`$openspec-update-change` 修订、`$openspec-apply-change` 实施、`$openspec-sync-specs` 合并主规格、`$openspec-archive-change` 归档。也可以直接使用下文的对话指令。更新生成的 Skills 后重新核对项目约束和自检结果。若当前会话未加载新规则，重新打开本项目会话，或明确让 Codex 读取根目录的 `AGENTS.md`。
+## 项目级 Skills
+
+项目配置用 `skillsScope: project` 固定安装范围。[Codex Skills](../.agents/skills/) 随仓库共享，已从旧目录 `.codex/skills/` 迁到 `.agents/skills/`。可从 `$openspec` 总入口查询进度，也可直接使用原有六个工作流。新版不再生成 `/opsx:*` 斜杠命令，项目的 `spec ...` 对话指令继续有效。
+
+- 用 `$openspec-explore` 调研、`$openspec-propose` 发起、`$openspec-update-change` 修订。发起后先展示提案和增量规格，等待需求联合确认。
+- 用 `$openspec-apply-change` 实施、`$openspec-sync-specs` 合并主规格、`$openspec-archive-change` 归档。每一步都遵循 [项目协作约定](../AGENTS.md) 的人工复核要求。
+
+升级 CLI 后，先用 `openspec update --dry-run` 预览文件差异。如果计划删除工作流，用 `openspec config list` 核对本机配置是否包含 `propose, explore, apply, update, sync, archive`。确认差异后再执行 `openspec update` 并重跑自检。需要重建项目集成时显式使用 `openspec init --scope project --tools codex`。当前会话未识别新入口时，重新打开项目会话。
 
 ## 从一条需求开始
 
@@ -125,6 +133,7 @@ openspec validate register-project --type change --strict
 
 ```sh
 openspec validate --all --strict
+openspec validate --archived --strict
 openspec list --specs
 openspec list
 ```

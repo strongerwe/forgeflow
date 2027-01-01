@@ -6,7 +6,7 @@ ForgeFlow 是以 Codex 和 OpenSpec 为基础的团队研发工作流。按完�
 
 在当前仓库的 Codex 对话中发送 `spec init` 检查环境，发送 `spec list` 查看现有规格与变更。想先讨论时使用 `plan <主题>`。准备进入正式流程时，例如发送 `spec new register-project 项目创建与主仓库授权`。第一轮生成提案和增量规格，等待需求联合评审。
 
-在终端检查项目流程可运行 `node scripts/verify-openspec.mjs`。需要本机已有 Node.js 和 OpenSpec CLI。脚本在临时目录中演练，保留仓库的真实变更和评审记录。
+按[本地自检](docs/openspec.md#本地自检)准备 Node.js 和 OpenSpec CLI 2.5.0，运行 `node scripts/verify-openspec.mjs` 检查项目级 Skills。脚本在临时目录中演练评审与归档流程，保留仓库的真实变更和评审记录。
 
 | 入口 | 用途 |
 | --- | --- |
